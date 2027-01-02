@@ -60,18 +60,8 @@ get_cluster_settings() {
 		export SLURM_TMPDIR="/tmp"
 	fi
 
-	# Arch list: L40S is Ada (8.9). Do not trust BEST_GPU=h100 on Killarney sysconfig for L40S jobs.
-	if [[ "$CLUSTER" == "KILLARNEY" ]]; then
-		export TORCH_CUDA_ARCH_LIST="8.9"
-	elif [[ "${BEST_GPU:-}" == "h100" ]]; then
-		export TORCH_CUDA_ARCH_LIST="9.0"
-	else
-		export TORCH_CUDA_ARCH_LIST="8.0"
-	fi
-
 	echo "CLUSTER: $CLUSTER"
 	echo "RUNNING_MODE: $RUNNING_MODE"
-	echo "TORCH_CUDA_ARCH_LIST: $TORCH_CUDA_ARCH_LIST"
 }
 
 get_sysconfig_settings() {
@@ -85,13 +75,24 @@ for key, value in sysconfigtool.read_all('${CLUSTER}').items():
     print(f'export {env_key}={shlex.quote(str(value))}')
     print(f'echo {shlex.quote(env_key + \": \" + str(value))}')
 ")"
+
+	if [[ "$CLUSTER" == "KILLARNEY" ]]; then
+		export TORCH_CUDA_ARCH_LIST="8.9"
+	elif [[ "${BEST_GPU:-}" == "h100" ]]; then
+		export TORCH_CUDA_ARCH_LIST="9.0"
+	else
+		export TORCH_CUDA_ARCH_LIST="8.0"
+	fi
+
+	echo "TORCH_CUDA_ARCH_LIST: $TORCH_CUDA_ARCH_LIST"
+
 }
 
 load_modules(){
   # based on the venv type, load the appropriate modules.
   if [[ "$VENV_CDVIEWS" == *venv_cdviews_replication* ]]; then
     echo "[env.sh load_modules]: venv_cdviews_replication"
-    module load StdEnv gcc openmpi cuda/12.6 python/3.11 opencv arrow # 12.6 is more compatible than 12.9 for AllianceCan's torch versions.
+    module load StdEnv gcc openmpi cuda/12.6 python/3.11 opencv arrow git-lfs && git-lfs install # 12.6 is more compatible than 12.9 for AllianceCan's torch versions.
   else
     echo "Error: The specified VENV_CDVIEWS at $VENV_CDVIEWS does not appear to be configured for a supported CUDA version. Please set VENV_CDVIEWS to a virtual environment that has been set up with supported CUDA support."
     exit 1

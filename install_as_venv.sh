@@ -1,40 +1,9 @@
 #! /bin/bash
 
-# ensure that cuda 12.8 is being used; ln -sfn /usr/local/cuda-12.8 /etc/alternatives/cuda
-
 # --- for reading cluster-specific settings ---
 . $(find $(REGEX="(.*cdViews[^/]*).*" && [[ $PWD =~ $REGEX ]] && echo "${BASH_REMATCH[1]}") -name "env.sh")
 
 export MAX_JOBS=1 # prevent OOM on login node
-
-# usage() {
-#     echo "Usage: $0 (RORQUAL|FIR|NIBI|NARVAL|TRILLIUM|KILLARNEY)"
-#     exit 1
-# }
-#
-# if [ $# -ne 1 ]; then
-#     usage
-# fi
-#
-# if [ $1 != "RORQUAL" ] && [ $1 != "FIR" ] && [ $1 != "NIBI" ] && [ $1 != "NARVAL" ] && [ $1 != "TRILLIUM" ] && [ $1 != "KILLARNEY" ]; then
-#     usage
-# fi
-#
-# # get the parent of the project directory
-# if [[ "$PWD" == *cdViews-LFS* ]]; then
-#     PROJECT_PARENT="${PWD%%cdViews-LFS*}"
-#     PROJECT_DIR="$PROJECT_PARENT/cdViews-LFS"
-#     sysconfigtool_DIR_PATH="$PROJECT_DIR/scripts"
-# elif [[ "$PWD" == *cdViews* ]]; then
-#     PROJECT_PARENT="${PWD%%cdViews*}"
-#     PROJECT_DIR="$PROJECT_PARENT/cdViews"
-#     sysconfigtool_DIR_PATH="$PROJECT_DIR/scripts"
-# else
-#     echo "Error: Could not find 'cdViews-LFS' or 'cdViews' in the current path."
-#     exit 1
-# fi
-#
-# export PYTHONPATH="$PYTHONPATH:$sysconfigtool_DIR_PATH"
 
 lmod_preflight() {
 	local lmod_init="/cvmfs/soft.computecanada.ca/custom/software/lmod/lmod/init/bash"
@@ -137,16 +106,8 @@ fi
 
 export HF_HUB_OFFLINE=1
 export MPLCONFIGDIR="${SLURM_TMPDIR}/.config/matplotlib"
-# export HF_HOME="$(python3 -c "import sysconfigtool; print(sysconfigtool.read('${1}', 'HF_HOME'))")"
-# export HF_HUB_CACHE="$(python3 -c "import sysconfigtool; print(sysconfigtool.read('${1}', 'HF_HUB_CACHE'))")"
-# export TRITON_CACHE_DIR="$(python3 -c "import sysconfigtool; print(sysconfigtool.read('${1}', 'TRITON_CACHE_DIR'))")"
-# export FLASHINFER_WORKSPACE_BASE="$(python3 -c "import sysconfigtool; print(sysconfigtool.read('${1}', 'FLASHINFER_WORKSPACE_BASE'))")"
-# if [ -z "$VENV_CDVIEWS" ]; then
-#     export VENV_CDVIEWS="$(python3 -c "import sysconfigtool; print(sysconfigtool.read('${1}', 'VENV_CDVIEWS'))")"
-# fi
 echo "VENV_CDVIEWS: $VENV_CDVIEWS"
 # export TORCH_CUDA_ARCH_LIST="9.0" # for clusters with a100 GPUs
-# export TORCH_EXTENSIONS_DIR="${SLURM_TMPDIR}/.cache/torch_extensions" # needed for cpu_adam; set in env.sh
 export PYTORCH_KERNEL_CACHE_PATH="${SLURM_TMPDIR}/.cache/torch/kernels"
 export FORCE_TORCHRUN=1
 export WANDB_MODE=offline
@@ -185,7 +146,7 @@ fi
 
 # --- decide on the cuda version to use ---
 if [[ "$VENV_CDVIEWS" == *venv_cdviews_replication* ]]; then
-	module load StdEnv gcc openmpi cuda/12.6 python/3.11 opencv arrow # 12.6 is more compatible than 12.9 for AllianceCan's torch versions.
+	module load StdEnv gcc openmpi cuda/12.6 python/3.11 opencv arrow git-lfs && git-lfs install # 12.6 is more compatible than 12.9 for AllianceCan's torch versions.
 	FLASH_ATTN="flash_attn-2.8.3.post2+cu12torch2.7cxx11abiTRUE-cp311-cp311-linux_x86_64"
 	pwd
 	echo "${FLASH_ATTN}.whl"
@@ -204,7 +165,7 @@ if [[ "$VENV_CDVIEWS" == *venv_cdviews_replication* ]]; then
 	python -m pip install --no-cache-dir --upgrade pip packaging wheel setuptools
     # transformers >=5.2.0 for Qwen3.5; transformers==4.57.1 for Qwen2.5 and LLaVa-3D
     # for inspiration from LLaMA-Factory of other packages to incorporate: python3 -m pip install packaging psutil pandas pillow decorator scipy matplotlib platformdirs pyarrow sympy wandb ray h5py "transformers==4.57.1" flash_linear_attention causal_conv1d -e ".[torch,metrics,deepspeed,liger-kernel]"
-	pip install -e ".[train]" easydict pytest h5py pillow "wheelhouse/${FLASH_ATTN}.whl"
+	pip install -e ".[train]" easydict pytest h5py pillow huggingface_hub "wheelhouse/${FLASH_ATTN}.whl"
 	lmod_preflight
     patch_deepspeed_cpu_arch
 	prebuild_cpu_adam

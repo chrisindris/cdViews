@@ -3,24 +3,26 @@
 ## TTA3DCache Checklist
 
 - [X] Collect the weights and files from [Download Weights and Files](#download-weights-and-files) - to `./data`
-- [ ] Get Data
-  - [ ] ScanQA - For questions about objects and spatial relationships. Both test splits "with objects" and "without objects" have reported results, and validation split used for ablations.
+- [X] Get Data
+  - [X] ScanQA - For questions about objects and spatial relationships. Both test splits "with objects" and "without objects" have reported results, and validation split used for ablations.
     - [X] [ScanQA](#scanqa)- data/qa/ScanQA/: (Trillium: present in `./data/ScanQA_v1.0`, placed in my `TTA3DCache/cdViews` GDrive folder)
     - [X] [ScanQA](#scanqa)- data/scannetv2/: the provided link in [ScanQA](#scanqa) called "scannet_train_images.zip" as a zip is only 13GB? I have similar files on my GCP bucket (but perhaps not in h5 form)?
   - [X] SQA3D == SQA - For questions depending on agent position/orientation. Reports result on test split.
-    - [x] data:
+    - [X] data:
       - [X] Usual 700: ScanNet (Trillium: /scratch/indrisch/ScanNet_h5/) - NOTE: dataloader may need to be modified
-      - [x] SQA folder annotations as per [SQA](#sqa)
+      - [X] SQA folder annotations as per [SQA](#sqa)
       - [ ] (OPTIONAL; seems unnecessary once we have data/scannetv2/ as per [ScanQA](#scanqa)) ScanNetv2: 1518 scans + 100 scans_test; I will need to download and convert to h5
     - [X] annotations: see [Download Weights and Files](#download-weights-and-files); default SQA3D also at [cvis-tmu/llamafactory-sqa3d-traces-multiimage-vqa](https://huggingface.co/datasets/cvis-tmu/llamafactory-sqa3d-traces-multiimage-vqa) (Trillium: huggingface hub)
-  - [ ] Back up to GCP bucket
-- [ ] Get models
-  - [ ] [LLaVA-OneVision-Qwen2-7b-ov](https://huggingface.co/lmms-lab/llava-onevision-qwen2-7b-ov); used by the original paper authors. This model is a VLM built on top of the text-only Qwen2.
-  - [ ] We can use the more up-to-date Qwen2.5 versions (both the default and the CoT ones that we built, which are 7b like the original)
+  - [X] Back up to GCP (project: cvis-scene-understanding, location: sqa-3d/ScanNet/frames_square)
+- [X] Get models
+  - [X] [LLaVA-OneVision-Qwen2-7b-ov](https://huggingface.co/lmms-lab/llava-onevision-qwen2-7b-ov); used by the original paper authors. This model is a VLM built on top of the text-only Qwen2.
+  - [X] We can use the more up-to-date Qwen2.5 versions (both the default and the CoT ones that we built, which are 7b like the original)
 - [ ] Create venvs
-  - [ ] venv_cdviews_replication: as close as possible to the original settings, for use with the original model [LLaVA-OneVision-Qwen2-7b-ov](https://huggingface.co/lmms-lab/llava-onevision-qwen2-7b-ov).
+  - [X] venv_cdviews_replication: as close as possible to the original settings, for use with the original model [LLaVA-OneVision-Qwen2-7b-ov](https://huggingface.co/lmms-lab/llava-onevision-qwen2-7b-ov).
   - [ ] venvs for the more up-to-date models (see above)
 - [ ] Verify functionality
+- [ ] Update the pipeline [LLaVA-VL/LLaVA-NeXT](https://github.com/LLaVA-VL/LLaVA-NeXT) -> [EvolvingLMMs-Lab/lmms-engine](https://github.com/EvolvingLMMs-Lab/lmms-engine)
+  - context: this code is based on LLaVA-NeXT; however, lmms-engine is the modern successor.
 
 ---
 
@@ -63,7 +65,7 @@ cd cdViews
 ### 2. **AllianceCan Environment Setup**
 
 ```bash
-module load StdEnv gcc openmpi cuda/12.9 python/3.11 opencv arrow
+module load StdEnv gcc openmpi cuda/12.6 python/3.11 opencv arrow git-lfs && git-lfs install
 ```
 
 ### 3. **AllianceCan Venv Setup
@@ -79,7 +81,7 @@ pushd wheelhouse
 wget https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3.post2/flash_attn-2.8.3.post2+cu12torch2.7cxx11abiTRUE-cp311-cp311-linux_x86_64.whl
 popd
 
-pip install -e ".[train]" easydict pytest h5py pillow wheelhouse/flash_attn-2.8.3.post2+cu12torch2.7cxx11abiTRUE-cp311-cp311-linux_x86_64.whl
+pip install -e ".[train]" easydict pytest h5py pillow huggingface_hub wheelhouse/flash_attn-2.8.3.post2+cu12torch2.7cxx11abiTRUE-cp311-cp311-linux_x86_64.whl
 ```
 
 ## Data preparation
@@ -121,15 +123,17 @@ python convert_frames_to_h5.py
 
 By default, the script reads `data/scannetv2/frames_square`, writes `color.h5` and `color.json` next to each `color` directory and `pose.pt` and `pose.json` next to each `pose` directory, and preserves the originals. The HDF5 file contains an `images` dataset in numeric filename order. The pose file contains a stacked `N x 4 x 4` tensor in numeric filename order. Each JSON index maps an original filename to its zero-based row in the corresponding stack. Use `--root /path/to/frames_square` to select another frames directory, `--only-pose` to skip image directories, `--overwrite` to replace existing outputs, or `--delete-originals` to delete converted source files after their output files have been written successfully. Input directories with remaining files are left in place.
 
-### **LLAVA-OV model**:
+## **Models**:
 
-Download the **LLAVA-OV** pretrained model to `data/qa/model/`
+The original cdViews paper downloaded the pretrained model [lmms-lab/llava-onevision-qwen2-7b-ov](https://huggingface.co/lmms-lab/llava-onevision-qwen2-7b-ov) to `data/qa/model/`; we will put it in the huggingface hub.
 
 ```bash
 apt-get install git-lfs
 git lfs install
 git clone https://huggingface.co/lmms-lab/llava-onevision-qwen2-7b-ov.git
 ```
+
+## Setup
 
 After preparing, the `data/qa` folder should look like this:
 
@@ -153,7 +157,7 @@ After preparing, the `data/qa` folder should look like this:
 |   |---SQA_test.json (UPDATE: renamed to SQA_test_formatted.json)
 |   |---SQA_val.json (UPDATE: renamed to SQA_val_formatted.json)
 | model
-|   |---llava-onevision-qwen2-7b-ov
+|   |---llava-onevision-qwen2-7b-ov (UPDATE: we will put this in the huggingface hub).
 ```
 
 ## Download Weights and Files
@@ -205,7 +209,9 @@ python qa_inference.py
 
 ## Performance
 
-| Method                            | Type  | EM@1                  | BLEU-1                | ROUGE                 | CIDEr                   | SQA EM@1            |
+This is Table 1 in the [cdViews paper](https://arxiv.org/abs/2505.22143); results are reported on ScanQA and SQA3D:
+
+| Method                            | Type  | ScanQA<br>EM@1                  | ScanQA<br>BLEU-1                | ScanQA<br>ROUGE                 | ScanQA<br>CIDEr                   | SQA<br> EM@1            |
 | --------------------------------- | ----- | --------------------- | --------------------- | --------------------- | ----------------------- | ------------------- |
 | ScanQA (Azuma et al., 2022)       | 3D    | 23.5 / 20.9           | 31.6 / 30.7           | 34.3 / 31.1           | 67.3 / 60.2             | 45.3                |
 | SQA3D (Ma et al., 2022)           | 3D    | -                     | -                     | -                     | -                       | 47.2                |
